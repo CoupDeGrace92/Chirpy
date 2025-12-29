@@ -10,7 +10,7 @@ import (
 )
 
 const truncateUsers = `-- name: TruncateUsers :exec
-TRUNCATE TABLE users
+TRUNCATE TABLE users CASCADE
 `
 
 func (q *Queries) TruncateUsers(ctx context.Context) error {

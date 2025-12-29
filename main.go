@@ -29,6 +29,13 @@ type User struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Email     string    `json:"email"`
 }
+type Chirp struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserID    uuid.UUID `json:"UserID"`
+}
 
 func profanityFilter(s string) string {
 	profane := map[string]struct{}{
@@ -91,41 +98,10 @@ func (cfg *apiConfig) handlerReset(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	cfg.fileserverHits.Store(0)
 	w.Write([]byte("Hits reset to 0\n"))
-}
-
-func handlerValidateChirp(w http.ResponseWriter, r *http.Request) {
-	type parameters struct {
-		Body string `json:"body"`
-	}
-	type response struct {
-		Error   string `json:"error"`
-		Cleaned string `json:"cleaned_body"`
-	}
-	decoder := json.NewDecoder(r.Body)
-	var params parameters
-	var resp response
-	err := decoder.Decode(&params)
+	err := cfg.db.TruncateUsers(r.Context())
 	if err != nil {
-		log.Printf("Error decoding params %v", err)
-		w.WriteHeader(500)
-		resp.Error = "Something went wrong"
-	} else if len(params.Body) > 140 {
-		resp.Error = "Chirp is too long"
-		w.WriteHeader(400)
-	} else {
-		resp.Cleaned = profanityFilter(params.Body)
-		w.WriteHeader(200)
+		log.Printf("Error resetting database: %s", err)
 	}
-
-	dat, err := json.Marshal(resp)
-	if err != nil {
-		log.Printf("Error marshalling JSON: %s", err)
-		w.WriteHeader(500)
-		//w.Write(byte[](`{body:"Something went wrong"}`)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(dat)
 }
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
@@ -160,8 +136,117 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(500)
 		return
 	}
+	w.WriteHeader(201)
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(dat)
+}
+
+func (cfg *apiConfig) handlerChirp(w http.ResponseWriter, r *http.Request) {
+	type parameters struct {
+		Body   string    `json:"body"`
+		UserID uuid.UUID `json:"user_id"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	var params parameters
+	var resp Chirp
+
+	err := decoder.Decode(&params)
+	if err != nil {
+		log.Printf("Error decoding params %v", err)
+		w.WriteHeader(500)
+		return
+	} else if len(params.Body) > 140 {
+		log.Printf("Chirp is too long")
+		w.WriteHeader(400)
+	} else {
+		resp.Body = profanityFilter(params.Body)
+		resp.UserID = params.UserID
+		chirpParams := database.CreateChirpParams{
+			Body:   resp.Body,
+			UserID: resp.UserID,
+		}
+		chirp, err := cfg.db.CreateChirp(r.Context(), chirpParams)
+		if err != nil {
+			w.WriteHeader(500)
+			log.Printf("Problem creating chirp: %s", err)
+			return
+		}
+		resp.CreatedAt = chirp.CreatedAt
+		resp.UpdatedAt = chirp.UpdatedAt
+		resp.ID = chirp.ID
+	}
+	dat, err := json.Marshal(resp)
+	if err != nil {
+		w.WriteHeader(500)
+		log.Printf("Error Marshalling response JSON: %s", err)
+		return
+	}
+	w.WriteHeader(201)
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(dat)
+}
+
+func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
+	chirps, err := cfg.db.GetAllChirps(r.Context())
+	if err != nil {
+		w.WriteHeader(500)
+		log.Printf("Error getting all chirps: %s", err)
+		return
+	}
+	var resp []Chirp
+	for _, chirp := range chirps {
+		resp = append(resp, Chirp{
+			ID:        chirp.ID,
+			CreatedAt: chirp.CreatedAt,
+			UpdatedAt: chirp.UpdatedAt,
+			Body:      chirp.Body,
+			UserID:    chirp.UserID,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	err = json.NewEncoder(w).Encode(resp)
+	// Similar to if we had marshalled
+	// dat, err := marshall() ...
+	if err != nil {
+		log.Printf("Error encoding chirps json: %s", err)
+		return
+	}
+}
+
+func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
+	chirpID := r.PathValue("chirpID")
+	uuidString, err := uuid.Parse(chirpID)
+	if err != nil {
+		w.WriteHeader(500)
+		log.Printf("Issue parsing given chrip id: %s", err)
+		return
+	}
+	chirp, err := cfg.db.GetChirp(r.Context(), uuidString)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(500)
+		log.Printf("Error getting chirp: %s", err)
+		return
+	}
+	resp := Chirp{
+		ID:        chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Body:      chirp.Body,
+		UserID:    chirp.UserID,
+	}
+	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	err = json.NewEncoder(w).Encode(resp)
+	if err != nil {
+		log.Printf("Error encoding chirp json: %s", err)
+		return
+	}
 }
 
 func main() {
@@ -186,8 +271,10 @@ func main() {
 	ServerMux.Handle("GET /api/healthz", apiCfg.middlewareMetricsInc(http.HandlerFunc(readinessHandler)))
 	ServerMux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	ServerMux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
-	ServerMux.Handle("POST /api/validate_chirp", apiCfg.middlewareMetricsInc(http.HandlerFunc(handlerValidateChirp)))
 	ServerMux.Handle("POST /api/users", apiCfg.middlewareMetricsInc(http.HandlerFunc(apiCfg.handlerCreateUser)))
+	ServerMux.Handle("POST /api/chirps", apiCfg.middlewareMetricsInc(http.HandlerFunc(apiCfg.handlerChirp)))
+	ServerMux.Handle("GET /api/chirps", apiCfg.middlewareMetricsInc(http.HandlerFunc(apiCfg.handlerGetChirps)))
+	ServerMux.Handle("GET /api/chirps/{chirpID}", apiCfg.middlewareMetricsInc(http.HandlerFunc(apiCfg.handlerGetChirp)))
 
 	server := &http.Server{
 		Handler: ServerMux,

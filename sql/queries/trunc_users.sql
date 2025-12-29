@@ -1,2 +1,2 @@
 -- name: TruncateUsers :exec
-TRUNCATE TABLE users;
+TRUNCATE TABLE users CASCADE;

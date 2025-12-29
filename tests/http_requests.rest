@@ -14,35 +14,38 @@ POST http://localhost:8080/admin/reset
 ####
 GET http://localhost:8080/admin/metrics
 
-####
+#### FOR THE FOLLOWING SECTION - ADD A UUID THAT IS ASSOCIATED WITH A USER IN THE USERS TABLE
 
-POST http://localhost:8080/api/validate_chirp
+POST http://localhost:8080/api/chirps
 Content-Type: application/json
 
 {
-    "body": "Hi friend"
+    "body": "Hi friend",
+    "user_id": "68212169-0381-458f-aa24-73532f8f3513"
 }
 
 ####
 
-POST http://localhost:8080/api/validate_chirp
+POST http://localhost:8080/api/chirps
 Content-Type: application/json
 
 {
-    "body": "Hi friend, this 140 rule should be increased about 1000% because who does not love a verbose mother fucker, who says no, definately not me, definately not.  You wouldnt get to see this chirp"
+    "body": "Hi friend, this 140 rule should be increased about 1000% because who does not love a verbose mother fucker, who says no, definately not me, definately not.  You wouldnt get to see this chirp",
+    "user_id": "68212169-0381-458f-aa24-73532f8f3513"
 }
 
 ####
-POST http://localhost:8080/api/validate_chirp
+POST http://localhost:8080/api/chirps
 Content-Type: WHATISTHIS????
 
 ####
 
-POST http://localhost:8080/api/validate_chirp
+POST http://localhost:8080/api/chirps
 Content-Type: application/json
 
 {
-    "body": "Hi friend, I really need this kerfuffle position"
+    "body": "Hi friend, I really need this kerfuffle position",
+    "user_id": "68212169-0381-458f-aa24-73532f8f3513"
 }
 
 ####
@@ -68,3 +71,6 @@ Content-Type: application/json
 {
     "email": "user3andthings@chirpmail.com"
 }
+
+####
+GET http://localhost:8080/api/chirps
