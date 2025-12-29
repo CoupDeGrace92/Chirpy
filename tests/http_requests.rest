@@ -1,3 +1,14 @@
+
+####
+GET http://localhost:8080/app/
+
+####
+GET http://localhost:8080/api/healthz
+
+####
+POST http://localhost:8080/admin/reset
+
+####
 GET http://localhost:8080/admin/metrics
 
 ####
@@ -29,4 +40,28 @@ Content-Type: application/json
 
 {
     "body": "Hi friend, I really need this kerfuffle position"
+}
+
+####
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+    "email": "user1@gmail.com"
+}
+
+####
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+    "email": "user2@hotmail.com"
+}
+
+####
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+    "email": "user3andthings@chirpmail.com"
 }

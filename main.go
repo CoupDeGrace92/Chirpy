@@ -1,18 +1,24 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
+
+	"github.com/CoupDeGrace92/chirpy/internal/database"
+	"github.com/joho/godotenv"
 
 	_ "github.com/lib/pq"
 )
 
 type apiConfig struct {
 	fileserverHits atomic.Int32
+	db             *database.Queries
 }
 
 func profanityFilter(s string) string {
@@ -66,12 +72,19 @@ func (cfg *apiConfig) handlerMetrics(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) handlerReset(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+
+	if os.Getenv("PLATFORM") != "dev" {
+		w.WriteHeader(403)
+		log.Printf("Unauthorized user attempted to reset users")
+		return
+	}
+
 	w.WriteHeader(http.StatusOK)
 	cfg.fileserverHits.Store(0)
 	w.Write([]byte("Hits reset to 0\n"))
 }
 
-func handlerRequest(w http.ResponseWriter, r *http.Request) {
+func handlerValidateChirp(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
 		Body string `json:"body"`
 	}
@@ -106,8 +119,62 @@ func handlerRequest(w http.ResponseWriter, r *http.Request) {
 	w.Write(dat)
 }
 
+func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
+	type parameters struct {
+		Email string `json:"email"`
+	}
+
+	type response struct {
+		Id        string `json:"id"`
+		CreatedAt string `json:"created_at"`
+		UpdatedAt string `json:"updated_at"`
+		Email     string `json:"email"`
+	}
+	decoder := json.NewDecoder(r.Body)
+	var params parameters
+	var resp response
+	err := decoder.Decode(&params)
+	if err != nil {
+		log.Printf("Error decoding paramaters: %s\n", err)
+		w.WriteHeader(500)
+		return
+	}
+	//We now have the request parameters in the resp struct.
+	user, err := cfg.db.CreateUser(r.Context(), params.Email)
+	if err != nil {
+		log.Printf("Error creating user: %s\n", err)
+		w.WriteHeader(500)
+		return
+	}
+	resp.Id = user.ID.String()
+	resp.CreatedAt = user.CreatedAt.String()
+	resp.UpdatedAt = user.UpdatedAt.String()
+	resp.Email = user.Email
+
+	dat, err := json.Marshal(resp)
+	if err != nil {
+		log.Printf("Error Marshalling Response: %s\n", err)
+		w.WriteHeader(500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(dat)
+}
+
 func main() {
+	godotenv.Load()
+	dbURL := os.Getenv("DB_URL")
+
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Printf("Unexpected error opening database: %s", err)
+		return
+	}
+	dbQueries := database.New(db)
+
 	var apiCfg apiConfig
+	apiCfg.db = dbQueries
+
 	ServerMux := http.NewServeMux()
 	fileserverPath := http.Dir(".")
 	fileserver := http.FileServer(fileserverPath)
@@ -116,14 +183,15 @@ func main() {
 	ServerMux.Handle("GET /api/healthz", apiCfg.middlewareMetricsInc(http.HandlerFunc(readinessHandler)))
 	ServerMux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	ServerMux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
-	ServerMux.Handle("POST /api/validate_chirp", apiCfg.middlewareMetricsInc(http.HandlerFunc(handlerRequest)))
+	ServerMux.Handle("POST /api/validate_chirp", apiCfg.middlewareMetricsInc(http.HandlerFunc(handlerValidateChirp)))
+	ServerMux.Handle("POST /api/users", apiCfg.middlewareMetricsInc(http.HandlerFunc(apiCfg.handlerCreateUser)))
 
 	server := &http.Server{
 		Handler: ServerMux,
 		Addr:    ":8080",
 	}
 
-	err := server.ListenAndServe()
+	err = server.ListenAndServe()
 	if err != nil {
 		fmt.Printf("Server failed: %v\n", err)
 	}
