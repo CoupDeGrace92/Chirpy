@@ -9,8 +9,10 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/CoupDeGrace92/chirpy/internal/database"
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 
 	_ "github.com/lib/pq"
@@ -19,6 +21,13 @@ import (
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	db             *database.Queries
+}
+
+type User struct {
+	ID        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Email     string    `json:"email"`
 }
 
 func profanityFilter(s string) string {
@@ -124,15 +133,9 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 		Email string `json:"email"`
 	}
 
-	type response struct {
-		Id        string `json:"id"`
-		CreatedAt string `json:"created_at"`
-		UpdatedAt string `json:"updated_at"`
-		Email     string `json:"email"`
-	}
 	decoder := json.NewDecoder(r.Body)
 	var params parameters
-	var resp response
+	var resp User
 	err := decoder.Decode(&params)
 	if err != nil {
 		log.Printf("Error decoding paramaters: %s\n", err)
@@ -146,9 +149,9 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(500)
 		return
 	}
-	resp.Id = user.ID.String()
-	resp.CreatedAt = user.CreatedAt.String()
-	resp.UpdatedAt = user.UpdatedAt.String()
+	resp.ID = user.ID
+	resp.CreatedAt = user.CreatedAt
+	resp.UpdatedAt = user.UpdatedAt
 	resp.Email = user.Email
 
 	dat, err := json.Marshal(resp)
