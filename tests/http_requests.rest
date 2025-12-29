@@ -1,0 +1,32 @@
+GET http://localhost:8080/admin/metrics
+
+####
+
+POST http://localhost:8080/api/validate_chirp
+Content-Type: application/json
+
+{
+    "body": "Hi friend"
+}
+
+####
+
+POST http://localhost:8080/api/validate_chirp
+Content-Type: application/json
+
+{
+    "body": "Hi friend, this 140 rule should be increased about 1000% because who does not love a verbose mother fucker, who says no, definately not me, definately not.  You wouldnt get to see this chirp"
+}
+
+####
+POST http://localhost:8080/api/validate_chirp
+Content-Type: WHATISTHIS????
+
+####
+
+POST http://localhost:8080/api/validate_chirp
+Content-Type: application/json
+
+{
+    "body": "Hi friend, I really need this kerfuffle position"
+}
