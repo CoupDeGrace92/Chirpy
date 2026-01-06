@@ -9,51 +9,100 @@ GET http://localhost:8080/app/
 GET http://localhost:8080/api/healthz
 
 ####
-POST http://localhost:8080/admin/reset
-
-####
 GET http://localhost:8080/admin/metrics
-
-#### FOR THE FOLLOWING SECTION - ADD A UUID THAT IS ASSOCIATED WITH A USER IN THE USERS TABLE
-
-POST http://localhost:8080/api/chirps
-Content-Type: application/json
-
-{
-    "body": "Hi friend",
-    "user_id": "68212169-0381-458f-aa24-73532f8f3513"
-}
-
-####
-
-POST http://localhost:8080/api/chirps
-Content-Type: application/json
-
-{
-    "body": "Hi friend, this 140 rule should be increased about 1000% because who does not love a verbose mother fucker, who says no, definately not me, definately not.  You wouldnt get to see this chirp",
-    "user_id": "68212169-0381-458f-aa24-73532f8f3513"
-}
-
-####
-POST http://localhost:8080/api/chirps
-Content-Type: WHATISTHIS????
-
-####
-
-POST http://localhost:8080/api/chirps
-Content-Type: application/json
-
-{
-    "body": "Hi friend, I really need this kerfuffle position",
-    "user_id": "68212169-0381-458f-aa24-73532f8f3513"
-}
 
 ####
 POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+    "email": "user1@gmail.com",
+    "password": "user1"
+}
+####
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+    "email": "pokehead@gmail.com",
+    "password": "pikachu"
+}
+####AFTER SENDING THE LOGINS - ADD TOKEN TO GLOBAL REFS
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "user1@gmail.com",
+    "password": "user1"
+}
+####
+
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "pokehead@gmail.com",
+    "password": "pikachu"
+}
+
+####
+@token1 = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjaGlycHkiLCJzdWIiOiI2ZTE1ZWE2OC05N2U4LTRjYWUtOGZjMy02NTkwZmFlNjA0YzAiLCJleHAiOjE3Njc3MjY0MDIsImlhdCI6MTc2NzcyMjgwMn0.q1IJkzQZ8z9EVMv1c5fPlu3TLbHq0225cg0cfR2CENc
+@token2 = 02e6222b090f4512e2196da98b1d31c185fa38f8a06a10274f64674a360d9dc7
+####
+POST http://localhost:8080/api/chirps
+Authorization: Bearer {{token1}}
+Content-Type: application/json
+
+{
+    "body": "Test chirp 1"
+}
+
+####
+
+POST http://localhost:8080/api/chirps
+Authorization: Bearer {{token2}}
+Content-Type: application/json
+
+{
+    "body": "Hi friend, I really need this kerfuffle position"
+}
+
+#### CHECK THE DB FOR CHIRPS ####
+GET http://localhost:8080/api/chirps
+
+#### LOGIN TESTS BELOW #####
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "user1@gmail.com",
+    "password": "user1"
+}
+
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "user1@gmail.com",
+    "password": "usEr1"
+}
+
+####
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "user1@gmail.com",
+    "password": "dumbdumb"
+}
+
+####
+POST http://localhost:8080/api/login
 Content-Type: application/json
 
 {
     "email": "user1@gmail.com"
+
 }
 
 ####
@@ -61,16 +110,28 @@ POST http://localhost:8080/api/users
 Content-Type: application/json
 
 {
-    "email": "user2@hotmail.com"
+    "email": "userTest@gmail.com",
+    "password": "password"
 }
 
 ####
-POST http://localhost:8080/api/users
+
+POST http://localhost:8080/api/login
 Content-Type: application/json
 
 {
-    "email": "user3andthings@chirpmail.com"
+    "email": "userTest@gmail.com",
+    "password": "password"
 }
 
 ####
-GET http://localhost:8080/api/chirps
+
+POST http://localhost:8080/admin/cleanup_refresh_tokens
+Authorization: Bearer {{token1}}
+Content-Type: application/json
+
+
+####
+POST http://localhost:8080/api/refresh
+Authorization: Bearer {{token2}}
+Content-Type: application/json
